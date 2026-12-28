@@ -61,14 +61,30 @@
 
   <section class="card" id="step-send">
     <h2><span class="num">3</span> Hand it over</h2>
-    <p class="hint">This prepares the photo and a short report on your phone. Nothing is uploaded from here: you send them to us with your own share sheet or by saving the two files.</p>
+    <p class="hint" id="handoffHint">No receiving endpoint is set yet, so nothing is uploaded.</p>
     <div class="row">
+      <button class="btn primary" id="uploadBtn" disabled hidden>Send to us</button>
       <button class="btn primary" id="shareBtn" disabled>Prepare and send</button>
       <button class="btn" id="downloadBtn" disabled>Save files</button>
     </div>
     <button class="btn link" id="copyBtn" disabled>Copy the report text</button>
     <p class="err" id="sendErr" hidden></p>
     <pre class="report" id="reportPreview" hidden></pre>
+  </section>
+
+  <section class="card" id="step-report">
+    <h2><span class="num">4</span> Your report</h2>
+    <p class="hint" id="noCaseHint">Nothing sent yet.</p>
+    <div id="caseBox" hidden>
+      <div class="case-row"><span class="case-label">Case</span><strong id="caseNumber"></strong></div>
+      <div class="case-row"><span class="case-label">Status</span><span class="chip" id="caseStatus" data-tone="wait"></span></div>
+      <p class="meta" id="caseNote"></p>
+      <pre class="report" id="reportText" hidden></pre>
+      <div class="row">
+        <button class="btn" id="retryBtn" hidden>Try again</button>
+        <button class="btn" id="clearBtn" hidden>Clear this report</button>
+      </div>
+    </div>
   </section>
 
   <section class="card quiet">
@@ -88,6 +104,7 @@
   <p>FixLoop prototype. Sending happens in your share sheet, not in this app.</p>
 </footer>
 
+<script src="config.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

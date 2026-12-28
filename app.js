@@ -2,6 +2,21 @@
 
 const MAX_EDGE = 1600;
 const JPEG_QUALITY = 0.82;
+const STORE_KEY = 'fixloop.case.v1';
+
+const CONFIG = window.FIXLOOP_CONFIG || { endpoint: '' };
+const ENDPOINT = (CONFIG.endpoint || '').trim();
+
+const STATUS = {
+  queued:  { label: 'Queued',        tone: 'wait'  },
+  sending: { label: 'Sending',       tone: 'wait'  },
+  sent:    { label: 'Sent',          tone: 'ok'    },
+  ready:   { label: 'Report ready',  tone: 'ok'    },
+  offline: { label: 'No signal',     tone: 'bad'   },
+  refused: { label: 'Upload refused',tone: 'bad'   },
+  down:    { label: 'Endpoint down', tone: 'bad'   },
+  badreply:{ label: 'Bad reply',     tone: 'bad'   }
+};
 
 const els = {
   camera: document.getElementById('camera'),
@@ -13,21 +28,34 @@ const els = {
   what: document.getElementById('what'),
   where: document.getElementById('where'),
   urgency: document.getElementById('urgency'),
+  uploadBtn: document.getElementById('uploadBtn'),
   shareBtn: document.getElementById('shareBtn'),
   downloadBtn: document.getElementById('downloadBtn'),
   copyBtn: document.getElementById('copyBtn'),
   sendErr: document.getElementById('sendErr'),
-  reportPreview: document.getElementById('reportPreview')
+  reportPreview: document.getElementById('reportPreview'),
+  handoffHint: document.getElementById('handoffHint'),
+  caseBox: document.getElementById('caseBox'),
+  caseNumber: document.getElementById('caseNumber'),
+  caseStatus: document.getElementById('caseStatus'),
+  caseNote: document.getElementById('caseNote'),
+  reportText: document.getElementById('reportText'),
+  retryBtn: document.getElementById('retryBtn'),
+  clearBtn: document.getElementById('clearBtn'),
+  noCaseHint: document.getElementById('noCaseHint')
 };
 
 const state = {
   photo: null,          // { blob, width, height, originalBytes }
   urgency: 'Normal',
-  ref: makeRef()
+  ref: makeRef(),
+  caseRecord: null      // { id, status, note, report, createdAt, mode }
 };
 
 function makeRef() {
-  return 'FL-' + Date.now().toString(36).slice(-5).toUpperCase();
+  const stamp = Date.now().toString(36).slice(-5).toUpperCase();
+  const salt = Math.random().toString(36).slice(2, 5).toUpperCase();
+  return 'FL-' + stamp + salt;
 }
 
 function show(el, on) { el.hidden = !on; }
@@ -42,7 +70,62 @@ function humanBytes(bytes) {
   return Math.max(1, Math.round(bytes / 1024)) + ' KB';
 }
 
-// Shrink on the phone: a 12 MP photo becomes at most 1600 px on its long edge.
+// ---------- case record ----------
+
+function saveCase(record) {
+  state.caseRecord = record;
+  try {
+    if (record) localStorage.setItem(STORE_KEY, JSON.stringify(record));
+    else localStorage.removeItem(STORE_KEY);
+  } catch (err) {
+    /* Private mode can refuse storage; the app still works for this session. */
+  }
+  renderCase();
+}
+
+function loadCase() {
+  try {
+    const raw = localStorage.getItem(STORE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed.id !== 'string') return null;
+    return parsed;
+  } catch (err) {
+    return null;
+  }
+}
+
+function setStatus(record, key, note) {
+  record.status = key;
+  if (typeof note === 'string') record.note = note;
+  saveCase(record);
+}
+
+function renderCase() {
+  const record = state.caseRecord;
+  show(els.caseBox, Boolean(record));
+  show(els.noCaseHint, !record);
+  if (!record) {
+    show(els.reportText, false);
+    show(els.retryBtn, false);
+    show(els.clearBtn, false);
+    return;
+  }
+  els.caseNumber.textContent = record.id;
+  const meta = STATUS[record.status] || STATUS.queued;
+  els.caseStatus.textContent = meta.label;
+  els.caseStatus.dataset.tone = meta.tone;
+  els.caseNote.textContent = record.note || '';
+  const hasReport = Boolean(record.report && record.report.trim());
+  els.reportText.textContent = hasReport ? record.report : '';
+  show(els.reportText, hasReport);
+  show(els.retryBtn, record.status === 'offline' || record.status === 'refused' ||
+                    record.status === 'down' || record.status === 'badreply');
+  show(els.clearBtn, true);
+}
+
+// ---------- photo ----------
+
 async function downscale(file) {
   const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });
   const scale = Math.min(1, MAX_EDGE / Math.max(bitmap.width, bitmap.height));
@@ -51,8 +134,7 @@ async function downscale(file) {
   const canvas = document.createElement('canvas');
   canvas.width = width;
   canvas.height = height;
-  const ctx = canvas.getContext('2d');
-  ctx.drawImage(bitmap, 0, 0, width, height);
+  canvas.getContext('2d').drawImage(bitmap, 0, 0, width, height);
   if (bitmap.close) bitmap.close();
   const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', JPEG_QUALITY));
   if (!blob) throw new Error('The photo could not be prepared.');
@@ -91,7 +173,6 @@ async function handleFile(file) {
 
 function onPick(event) {
   const file = event.target.files && event.target.files[0];
-  // Reset so picking the same file twice still fires a change event.
   event.target.value = '';
   handleFile(file);
 }
@@ -108,6 +189,8 @@ els.urgency.addEventListener('click', (event) => {
   }
 });
 
+// ---------- readiness ----------
+
 function fieldsFilled() {
   return els.what.value.trim().length > 0 && els.where.value.trim().length > 0;
 }
@@ -118,20 +201,27 @@ function ready() {
 
 function refresh() {
   const ok = ready();
+  show(els.uploadBtn, Boolean(ENDPOINT));
+  els.uploadBtn.disabled = !ok;
   els.shareBtn.disabled = !ok;
   els.downloadBtn.disabled = !ok;
   els.copyBtn.disabled = !ok;
+  els.handoffHint.textContent = ENDPOINT
+    ? 'Send to us uploads the photo and the notes. You can also hand them over yourself with the share sheet.'
+    : 'No receiving endpoint is set yet, so nothing is uploaded. The app prepares the photo and a short report and you send them yourself with your own share sheet or by saving the two files.';
   if (!ok) show(els.reportPreview, false);
 }
 
 els.what.addEventListener('input', refresh);
 els.where.addEventListener('input', refresh);
 
-function buildReport() {
+// ---------- report text ----------
+
+function buildReport(caseId) {
   const when = new Date();
   const lines = [
     '#fix',
-    'FixLoop report ' + state.ref,
+    'FixLoop report ' + (caseId || state.ref),
     'Sent: ' + when.toLocaleString(),
     '',
     'What is broken: ' + els.what.value.trim(),
@@ -152,8 +242,8 @@ function photoFile() {
   return new File([state.photo.blob], 'fixloop-photo.jpg', { type: 'image/jpeg' });
 }
 
-function reportFile() {
-  return new File([buildReport()], 'fixloop-report.txt', { type: 'text/plain' });
+function reportFile(caseId) {
+  return new File([buildReport(caseId)], 'fixloop-report.txt', { type: 'text/plain' });
 }
 
 function download(blobOrFile, name) {
@@ -167,48 +257,149 @@ function download(blobOrFile, name) {
   setTimeout(() => URL.revokeObjectURL(url), 4000);
 }
 
+// ---------- upload ----------
+
+function newCase(mode) {
+  return {
+    id: state.ref,
+    status: 'queued',
+    note: '',
+    report: '',
+    createdAt: new Date().toISOString(),
+    mode: mode
+  };
+}
+
+async function upload() {
+  setError(els.sendErr, '');
+  if (!ready() || !ENDPOINT) return;
+
+  const record = state.caseRecord && state.caseRecord.mode === 'upload'
+    ? state.caseRecord
+    : newCase('upload');
+  setStatus(record, 'queued', 'Waiting to upload.');
+  setStatus(record, 'sending', 'Uploading.');
+
+  if (navigator.onLine === false) {
+    setStatus(record, 'offline', 'There is no signal. The report is kept on this phone; try again when you are back online.');
+    return;
+  }
+
+  const body = new FormData();
+  body.append('case', record.id);
+  body.append('what', els.what.value.trim());
+  body.append('where', els.where.value.trim());
+  body.append('urgency', state.urgency);
+  body.append('sent_at', new Date().toISOString());
+  body.append('photo', photoFile());
+
+  let response;
+  try {
+    response = await fetch(ENDPOINT, { method: 'POST', body: body });
+  } catch (err) {
+    const offline = navigator.onLine === false;
+    setStatus(record,
+      offline ? 'offline' : 'down',
+      offline
+        ? 'There is no signal. The report is kept on this phone; try again when you are back online.'
+        : 'Could not reach the receiving end. It may be down, it may refuse requests from this page, or this phone may have no working connection.');
+    return;
+  }
+
+  if (response.status >= 400 && response.status < 500) {
+    setStatus(record, 'refused',
+      'The receiving end refused the upload (HTTP ' + response.status + '). Nothing was stored there.');
+    return;
+  }
+  if (response.status >= 500) {
+    setStatus(record, 'down',
+      'The receiving end failed while taking the upload (HTTP ' + response.status + '). Try again later.');
+    return;
+  }
+
+  let payload = null;
+  try {
+    payload = await response.json();
+  } catch (err) {
+    payload = null;
+  }
+
+  if (!payload || typeof payload !== 'object') {
+    setStatus(record, 'badreply',
+      'The receiving end answered with something the app cannot read, so it cannot confirm the report was taken.');
+    return;
+  }
+
+  const serverCase = typeof payload.case === 'string' && payload.case.trim() ? payload.case.trim() : null;
+  if (serverCase && serverCase !== record.id) {
+    record.note = 'The receiving end gave it its own reference: ' + serverCase + '.';
+  } else {
+    record.note = '';
+  }
+  const report = typeof payload.report === 'string' ? payload.report : '';
+  if (report.trim()) {
+    record.report = report;
+    record.status = 'ready';
+    saveCase(record);
+  } else {
+    record.status = 'sent';
+    saveCase(record);
+  }
+}
+
+// ---------- share-sheet handoff ----------
+
 async function onShare() {
   setError(els.sendErr, '');
   if (!ready()) return;
-  const files = [photoFile(), reportFile()];
+  const record = state.caseRecord && state.caseRecord.mode === 'share'
+    ? state.caseRecord
+    : newCase('share');
+  setStatus(record, 'queued', 'Prepared on this phone, not sent yet.');
+  const files = [photoFile(), reportFile(record.id)];
   try {
     if (navigator.canShare && navigator.canShare({ files })) {
       await navigator.share({
         files,
-        title: 'FixLoop report ' + state.ref,
+        title: 'FixLoop report ' + record.id,
         text: 'What is broken: ' + els.what.value.trim() + ' | Where: ' + els.where.value.trim() + ' | Urgent: ' + state.urgency
       });
-      show(els.reportPreview, false);
-      els.reportPreview.textContent = buildReport();
+      setStatus(record, 'sent', 'Handed to your share sheet. The app cannot see whether it was delivered.');
+      els.reportPreview.textContent = buildReport(record.id);
       show(els.reportPreview, true);
       return;
     }
-    // No share sheet with files: fall back to saving both, side by side.
     download(files[0], 'fixloop-photo.jpg');
     download(files[1], 'fixloop-report.txt');
-    els.reportPreview.textContent = buildReport();
+    setStatus(record, 'sent', 'Saved both files. Send the photo and the report together so they match.');
+    els.reportPreview.textContent = buildReport(record.id);
     show(els.reportPreview, true);
-    setError(els.sendErr, 'This browser has no share sheet for files, so both files were saved. Send the photo and the report together.');
   } catch (err) {
-    if (err && err.name === 'AbortError') return; // the person closed the share sheet
-    setError(els.sendErr, 'Sharing failed: ' + (err && err.message ? err.message : 'unknown error') + '. Use Save files instead.');
+    if (err && err.name === 'AbortError') {
+      setStatus(record, 'queued', 'You closed the share sheet, so nothing was sent.');
+      return;
+    }
+    setStatus(record, 'badreply', 'Sharing failed: ' + (err && err.message ? err.message : 'unknown error') + '. Use Save files instead.');
   }
 }
 
 function onDownload() {
   setError(els.sendErr, '');
   if (!ready()) return;
+  const record = state.caseRecord && state.caseRecord.mode === 'share'
+    ? state.caseRecord
+    : newCase('share');
   download(photoFile(), 'fixloop-photo.jpg');
-  download(reportFile(), 'fixloop-report.txt');
-  els.reportPreview.textContent = buildReport();
+  download(reportFile(record.id), 'fixloop-report.txt');
+  setStatus(record, 'sent', 'Saved both files. Send the photo and the report together so they match.');
+  els.reportPreview.textContent = buildReport(record.id);
   show(els.reportPreview, true);
-  setError(els.sendErr, 'Saved both files. Send the photo and the report together so they match.');
 }
 
 async function onCopy() {
   setError(els.sendErr, '');
   if (!ready()) return;
-  const text = buildReport();
+  const text = buildReport(state.caseRecord ? state.caseRecord.id : state.ref);
   try {
     await navigator.clipboard.writeText(text);
     els.reportPreview.textContent = text;
@@ -221,10 +412,30 @@ async function onCopy() {
   }
 }
 
+function onRetry() {
+  const record = state.caseRecord;
+  if (!record) return;
+  if (record.mode === 'upload' && ENDPOINT && ready()) { upload(); return; }
+  setError(els.sendErr, 'Fill the photo and the fields again, then send.');
+}
+
+function onClear() {
+  saveCase(null);
+  setError(els.sendErr, '');
+  show(els.reportPreview, false);
+}
+
+els.uploadBtn.addEventListener('click', upload);
 els.shareBtn.addEventListener('click', onShare);
 els.downloadBtn.addEventListener('click', onDownload);
 els.copyBtn.addEventListener('click', onCopy);
+els.retryBtn.addEventListener('click', onRetry);
+els.clearBtn.addEventListener('click', onClear);
 
+// ---------- start ----------
+
+state.caseRecord = loadCase();
+renderCase();
 refresh();
 
 if ('serviceWorker' in navigator) {

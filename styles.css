@@ -81,3 +81,15 @@ textarea:focus, input[type=text]:focus { outline: 2px solid var(--accent); outli
 .quiet ul { margin: 0; padding-left: 18px; color: var(--muted); font-size: 14px; }
 .quiet li { margin: 4px 0; }
 footer { color: #6f7d88; font-size: 12px; text-align: center; padding: 10px 0 0; }
+
+.case-row { display: flex; align-items: baseline; gap: 10px; margin: 0 0 6px; }
+.case-label { color: var(--muted); font-size: 14px; min-width: 52px; }
+.case-row strong { font-size: 17px; letter-spacing: .5px; }
+.chip {
+  display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 13px;
+  font-weight: 700; border: 1px solid var(--line); background: #0b0f13; color: var(--text);
+}
+.chip[data-tone=ok] { background: #12291f; border-color: #2f9e6f; color: #7fe0b0; }
+.chip[data-tone=wait] { background: #1d252d; border-color: #3d4b57; color: #c8d4de; }
+.chip[data-tone=bad] { background: #2a1414; border-color: var(--danger); color: #f0a3a3; }
+code { background: #0b0f13; border: 1px solid var(--line); border-radius: 5px; padding: 0 4px; font-size: 13px; }

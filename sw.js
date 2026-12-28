@@ -1,11 +1,12 @@
 'use strict';
 
 // Bump the version when the shell changes so old caches are dropped.
-const CACHE = 'fixloop-v2';
+const CACHE = 'fixloop-v3';
 const SHELL = [
   './',
   'index.html',
   'styles.css',
+  'config.js',
   'app.js',
   'manifest.webmanifest',
   'icon.svg',
