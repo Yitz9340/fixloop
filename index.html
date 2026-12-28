@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#101418">
+<title>FixLoop</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <img src="icon.svg" alt="" width="28" height="28">
+    <h1>FixLoop</h1>
+  </div>
+  <p class="lede">Photograph what is broken, say where it is and how urgent it is, then send it to us.</p>
+  <p class="honest">The app does not assess anything. We do that from your photo and these notes.</p>
+</header>
+
+<main>
+  <section class="card" id="step-photo">
+    <h2><span class="num">1</span> Photo</h2>
+    <div class="shot" id="shotWrap">
+      <img id="preview" alt="The photo you selected" hidden>
+      <div class="shot-empty" id="shotEmpty">
+        <p>No photo yet</p>
+      </div>
+    </div>
+    <div class="row">
+      <label class="btn primary" for="camera">Take photo</label>
+      <input id="camera" class="visually-hidden" type="file" accept="image/*" capture="environment">
+      <label class="btn" for="library">Choose photo</label>
+      <input id="library" class="visually-hidden" type="file" accept="image/*">
+    </div>
+    <p class="meta" id="photoMeta" hidden></p>
+    <p class="err" id="photoErr" hidden></p>
+  </section>
+
+  <section class="card" id="step-details">
+    <h2><span class="num">2</span> Details</h2>
+    <label class="field">
+      <span>What is broken</span>
+      <textarea id="what" rows="3" placeholder="The kitchen tap drips and the handle is loose" maxlength="600"></textarea>
+    </label>
+    <label class="field">
+      <span>Where it is</span>
+      <input id="where" type="text" placeholder="Kitchen, first floor" maxlength="200">
+    </label>
+    <fieldset class="field">
+      <legend>How urgent</legend>
+      <div class="segmented" id="urgency" role="radiogroup" aria-label="How urgent">
+        <button type="button" role="radio" aria-checked="false" data-value="Can wait">Can wait</button>
+        <button type="button" role="radio" aria-checked="true" data-value="Normal">Normal</button>
+        <button type="button" role="radio" aria-checked="false" data-value="Urgent">Urgent</button>
+      </div>
+    </fieldset>
+  </section>
+
+  <section class="card" id="step-send">
+    <h2><span class="num">3</span> Hand it over</h2>
+    <p class="hint">This prepares the photo and a short report on your phone. Nothing is uploaded from here: you send them to us with your own share sheet or by saving the two files.</p>
+    <div class="row">
+      <button class="btn primary" id="shareBtn" disabled>Prepare and send</button>
+      <button class="btn" id="downloadBtn" disabled>Save files</button>
+    </div>
+    <button class="btn link" id="copyBtn" disabled>Copy the report text</button>
+    <p class="err" id="sendErr" hidden></p>
+    <pre class="report" id="reportPreview" hidden></pre>
+  </section>
+
+  <section class="card quiet">
+    <h2>What this is</h2>
+    <ul>
+      <li>Camera or gallery, your choice.</li>
+      <li>Photos are shrunk on the phone before they are kept, so a big picture does not choke the app.</li>
+      <li>It works with no signal once it has opened.</li>
+      <li>No account, no sign-in, no upload, no tracking.</li>
+      <li>It does not diagnose anything. We look at the photo and your notes and answer you.</li>
+    </ul>
+  </section>
+</main>
+
+<footer>
+  <p>FixLoop prototype. Sending happens in your share sheet, not in this app.</p>
+</footer>
+
+<script src="app.js"></script>
+</body>
+</html>

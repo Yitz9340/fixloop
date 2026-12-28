@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="FixLoop">
+  <rect width="512" height="512" rx="112" fill="#101418"/>
+  <circle cx="256" cy="256" r="150" fill="none" stroke="#2f9e6f" stroke-width="26"/>
+  <path d="M256 106 a150 150 0 0 1 130 225" fill="none" stroke="#e9eef3" stroke-width="26" stroke-linecap="round"/>
+  <path d="M330 176 l52 8 l-24 46 z" fill="#e9eef3"/>
+  <rect x="196" y="216" width="120" height="92" rx="16" fill="#2f9e6f"/>
+  <circle cx="256" cy="262" r="24" fill="#101418"/>
+  <rect x="234" y="196" width="44" height="22" rx="8" fill="#2f9e6f"/>
+</svg>
