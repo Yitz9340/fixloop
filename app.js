@@ -339,10 +339,12 @@ async function upload() {
 
   const serverCase = typeof payload.case === 'string' && payload.case.trim() ? payload.case.trim() : null;
   if (serverCase && serverCase !== record.id) {
-    record.note = 'The receiving end gave it its own reference: ' + serverCase + '.';
-  } else {
-    record.note = '';
+    // The case number the receiving end assigned is the one that matters: it is
+    // what the report comes back under, so the app adopts it.
+    record.localId = record.id;
+    record.id = serverCase;
   }
+  record.note = '';
   const report = typeof payload.report === 'string' ? payload.report : '';
   if (report.trim()) {
     record.report = report;
