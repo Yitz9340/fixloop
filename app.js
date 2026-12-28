@@ -461,10 +461,42 @@ function onRetry() {
   setError(els.sendErr, 'Fill the photo and the fields again, then send.');
 }
 
+function clearPhoto() {
+  if (els.preview.dataset.url) {
+    URL.revokeObjectURL(els.preview.dataset.url);
+    delete els.preview.dataset.url;
+  }
+  els.preview.removeAttribute('src');
+  state.photo = null;
+  show(els.preview, false);
+  show(els.shotEmpty, true);
+  els.photoMeta.textContent = '';
+  show(els.photoMeta, false);
+  setError(els.photoErr, '');
+}
+
+function setUrgency(value) {
+  state.urgency = value;
+  for (const b of els.urgency.querySelectorAll('button')) {
+    b.setAttribute('aria-checked', String(b.dataset.value === value));
+  }
+}
+
+// Clear gives a clean slate: the case, its report, the photo, the notes and the
+// urgency, back to the state the app starts in.
 function onClear() {
+  if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
   saveCase(null);
+  state.ref = makeRef();
+  clearPhoto();
+  els.what.value = '';
+  els.where.value = '';
+  setUrgency('Normal');
+  els.camera.value = '';
+  els.library.value = '';
   setError(els.sendErr, '');
   show(els.reportPreview, false);
+  refresh();
 }
 
 els.uploadBtn.addEventListener('click', upload);
