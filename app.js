@@ -130,6 +130,7 @@ els.where.addEventListener('input', refresh);
 function buildReport() {
   const when = new Date();
   const lines = [
+    '#fix',
     'FixLoop report ' + state.ref,
     'Sent: ' + when.toLocaleString(),
     '',

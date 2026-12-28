@@ -11,6 +11,7 @@ A small PWA for reporting something that is broken: take or pick a photo, say wh
 - The three fields the brief asks for: what is broken, where it is, how urgent (Can wait / Normal / Urgent).
 - A handoff step that prepares `fixloop-photo.jpg` and `fixloop-report.txt` and passes them to the phone's own share sheet through the Web Share API. Where a browser cannot share files, it saves both files instead and says so.
 - A copy button for the report text, for pasting into a chat.
+- The report text opens with `#fix` on its own first line, on purpose: it tags the message as a repair report for whoever receives it. The text file and the copied text both carry it.
 - An app shell service worker, so once the page has opened it opens again with no signal.
 - No account, no sign-in, no backend, no database, no analytics, no third-party requests of any kind.
 
