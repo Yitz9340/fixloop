@@ -20,7 +20,7 @@ A small PWA for reporting something that is broken: take or pick a photo, say wh
 
 ## What is a stub, or simply not here
 
-- **Nothing is uploaded today.** The upload path exists and is tested against a mock receiver, but no endpoint is configured, so in the live app the last step still hands the files to the share sheet or saves them and the person sends them. The wording in the app says exactly that and does not pretend otherwise.
+- **The report is written by a person, not by the app.** The Worker stores the case and hands it to us; the report text is written by us and written back with an authenticated call. There is no model anywhere in the path.
 - **The photo and the fields are not stored between visits.** Only the case number, its status and a returned report survive a reload. Reload before sending and the photo and the fields are gone.
 - **The report is text plus a photo.** There is no case number, no queue, no status, no reply channel inside the app.
 - **Location is not captured.** "Where it is" is a typed field. The canvas re-encode also strips the photo's EXIF, so no GPS from the camera survives; that is good for privacy and means the place has to be described in words.
@@ -31,14 +31,25 @@ A small PWA for reporting something that is broken: take or pick a photo, say wh
 The endpoint lives in exactly one place, `config.js`:
 
 ```js
-window.FIXLOOP_CONFIG = { endpoint: '' };
+window.FIXLOOP_CONFIG = {
+  endpoint: 'https://fixloop.9340yitz.workers.dev/report',
+  key: 'fk_...'
+};
 ```
 
-It is empty on purpose: there is no receiver yet, so the app does not upload anything and hands the files to the share sheet instead. Setting that string is the only change needed to switch the upload path on.
+The receiver is one Cloudflare Worker with one Workers KV namespace. It is not in this repository: this repo stays the app and this readme only.
 
-What the app sends, when an endpoint is set: a `POST` with `multipart/form-data`, fields `case`, `what`, `where`, `urgency`, `sent_at`, and `photo` (a JPEG, 1600 px long edge). What it expects back: JSON. A `case` string becomes the reference shown to him, and a `report` string fills the report screen and moves the status to report ready. Any 2xx without a `report` leaves it at sent; 4xx shows upload refused, 5xx shows endpoint down.
+What the app sends: a `POST` to `/report` with `multipart/form-data`, fields `case`, `what`, `where`, `urgency`, `sent_at`, and `photo` (a JPEG, 1600 px long edge), plus an `x-fixloop-key` header. It gets back `{ case, status: "queued" }`. The app then polls `GET /case/<id>` every 25 seconds while the page is open, and moves to report ready when a report comes back.
 
-The receiver has to allow this origin with CORS (`Access-Control-Allow-Origin`), or the browser will refuse the request and the app will report that it could not reach the receiving end.
+What the Worker does:
+
+- `POST /report` stores the case in KV and returns a case number. It refuses anything over 3 MB of photo, refuses an empty description or place, and refuses to add a case once the namespace holds 2,000.
+- `GET /case/<id>` returns `queued`, or `ready` with the report text.
+- `PUT /case/<id>/report` with `{ "report": "..." }` is how a report is written back. That is the only write a person needs to make when a report is ready.
+- `GET /cases?since=<ms>` lists recent cases without the photo, which is how a new case is noticed without watching the app.
+- Every route needs the shared key header, and CORS only allows this site's origin.
+
+**The key is public.** It sits in `config.js` in a public repo, so anyone who reads the source can post. It keeps casual scanners and search engines out, not a determined person. What actually limits abuse is the size cap, the case cap, the origin restriction and the fact that the namespace holds nothing worth taking. If the key does leak, the fix is to set a new `SHARED_KEY` on the Worker and redeploy this app with the new value.
 
 ## Hosting
 

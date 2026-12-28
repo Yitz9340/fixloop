@@ -4,8 +4,11 @@ const MAX_EDGE = 1600;
 const JPEG_QUALITY = 0.82;
 const STORE_KEY = 'fixloop.case.v1';
 
-const CONFIG = window.FIXLOOP_CONFIG || { endpoint: '' };
+const CONFIG = window.FIXLOOP_CONFIG || { endpoint: '', key: '' };
 const ENDPOINT = (CONFIG.endpoint || '').trim();
+const SHARED_KEY = (CONFIG.key || '').trim();
+const CASE_BASE = ENDPOINT.replace(/\/report\/?$/, '');
+const POLL_MS = 25000;
 
 const STATUS = {
   queued:  { label: 'Queued',        tone: 'wait'  },
@@ -295,7 +298,11 @@ async function upload() {
 
   let response;
   try {
-    response = await fetch(ENDPOINT, { method: 'POST', body: body });
+    response = await fetch(ENDPOINT, {
+      method: 'POST',
+      body: body,
+      headers: SHARED_KEY ? { 'x-fixloop-key': SHARED_KEY } : {}
+    });
   } catch (err) {
     const offline = navigator.onLine === false;
     setStatus(record,
@@ -343,7 +350,40 @@ async function upload() {
     saveCase(record);
   } else {
     record.status = 'sent';
+    record.note = record.note || 'Received by us. The report comes back here when it is written.';
     saveCase(record);
+    schedulePoll();
+  }
+}
+
+// ---------- waiting for the report ----------
+
+let pollTimer = null;
+
+function schedulePoll() {
+  if (pollTimer || !CASE_BASE) return;
+  pollTimer = setInterval(() => { pollCase(); }, POLL_MS);
+}
+
+async function pollCase() {
+  const record = state.caseRecord;
+  if (!record || record.mode !== 'upload' || record.status !== 'sent' || !CASE_BASE) return;
+  try {
+    const response = await fetch(CASE_BASE + '/case/' + encodeURIComponent(record.id), {
+      headers: SHARED_KEY ? { 'x-fixloop-key': SHARED_KEY } : {},
+      cache: 'no-store'
+    });
+    if (!response.ok) return;
+    const payload = await response.json();
+    if (payload && payload.status === 'ready' && typeof payload.report === 'string' && payload.report.trim()) {
+      record.report = payload.report;
+      record.status = 'ready';
+      record.note = 'The report is in.';
+      saveCase(record);
+      if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+    }
+  } catch (err) {
+    /* A failed poll changes nothing; the case stays where it was. */
   }
 }
 
@@ -437,6 +477,10 @@ els.clearBtn.addEventListener('click', onClear);
 state.caseRecord = loadCase();
 renderCase();
 refresh();
+if (state.caseRecord && state.caseRecord.status === 'sent' && state.caseRecord.mode === 'upload') {
+  pollCase();
+  schedulePoll();
+}
 
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
