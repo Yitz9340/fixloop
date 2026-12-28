@@ -19,12 +19,14 @@ A small PWA for reporting something that is broken: take or pick a photo, say wh
 - **Nothing is uploaded.** There is no server, so the app cannot send anything by itself. The last step hands the files to the share sheet or saves them; the person sends them. The wording in the app says exactly that and does not pretend otherwise.
 - **Nothing is stored between visits.** Reload the page and the photo and the fields are gone. Deliberate: no storage means nothing left behind on the phone.
 - **The report is text plus a photo.** There is no case number, no queue, no status, no reply channel inside the app.
-- **Location is not captured.** The brief asked for "where it is" as a field, so it is typed. The canvas re-encode also strips the photo's EXIF, so no GPS from the camera survives; that is good for privacy and means the place has to be described in words.
+- **Location is not captured.** "Where it is" is a typed field. The canvas re-encode also strips the photo's EXIF, so no GPS from the camera survives; that is good for privacy and means the place has to be described in words.
 - **No tests.** There is no test harness in this repository.
 
 ## Hosting
 
-Not deployed. GitHub Pages on a private repository needs a paid GitHub plan; this account is on the free plan, so Pages would mean making the repository public, which has not been agreed. The files here are ready for any static host, and the only requirement is HTTPS, because the service worker and the camera both need a secure origin.
+Served as a static site from this repository through GitHub Pages, so the whole thing is public: the source, the icons, this readme. There is nothing else in it. The only requirement for running it elsewhere is HTTPS, because the service worker and the camera both need a secure origin.
+
+Because it is public, the repository must stay a plain static shell: no keys, no sample photos, no analytics, no third-party scripts, nothing that phones home. That is what it contains today.
 
 ## Running it locally
 
